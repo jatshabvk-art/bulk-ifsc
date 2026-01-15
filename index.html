@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>IFSC Finder – Single | Bulk | CSV</title>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #f2f4f7;
+    margin: 0;
+}
+header {
+    background: #1e3c72;
+    color: white;
+    padding: 25px;
+    text-align: center;
+}
+.container {
+    max-width: 1000px;
+    margin: 30px auto;
+    background: white;
+    padding: 25px;
+    border-radius: 10px;
+}
+input, textarea {
+    width: 100%;
+    padding: 10px;
+    margin: 8px 0 15px;
+    font-size: 14px;
+}
+button {
+    padding: 10px 20px;
+    background: #1e3c72;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+}
+hr {
+    margin: 25px 0;
+}
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 20px;
+}
+th, td {
+    border: 1px solid #ddd;
+    padding: 8px;
+    font-size: 14px;
+}
+th {
+    background: #f0f0f0;
+}
+.invalid {
+    background: #ffe0e0;
+}
+.note {
+    font-size: 13px;
+    color: #555;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>IFSC Finder</h1>
+    <p>Single • Multiple • CSV Search (Safe & Free)</p>
+</header>
+
+<div class="container">
+
+    <!-- Single IFSC -->
+    <h3>🔎 Single IFSC Search</h3>
+    <input type="text" id="singleIfsc" placeholder="Enter IFSC (e.g. SBIN0000001)">
+    <button onclick="searchSingle()">Search</button>
+
+    <hr>
+
+    <!-- Multiple IFSC -->
+    <h3>📋 Multiple IFSC (Copy–Paste)</h3>
+    <textarea id="bulkIfsc" rows="6" placeholder="Paste IFSC codes (one per line)"></textarea>
+    <button onclick="searchBulk()">Search All</button>
+
+    <hr>
+
+    <!-- CSV Upload -->
+    <h3>📂 CSV Upload</h3>
+    <input type="file" id="csvFile" accept=".csv">
+    <button onclick="searchCSV()">Upload & Search</button>
+
+    <p class="note">
+        ✔ One IFSC per line • CSV must have IFSC column • Max 20 IFSC at a time
+    </p>
+
+    <!-- Result Table -->
+    <table id="resultTable">
+        <thead>
+            <tr>
+                <th>IFSC</th>
+                <th>Bank</th>
+                <th>Branch</th>
+                <th>City</th>
+                <th>State</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+
+</div>
+
+<!-- ================= JAVASCRIPT ================= -->
+<script>
+function clearTable() {
+    document.querySelector("#resultTable tbody").innerHTML = "";
+}
+
+function fetchIFSC(ifsc) {
+    fetch("https://ifsc.razorpay.com/" + ifsc)
+        .then(response => response.json())
+        .then(data => {
+            if (data && data.BANK) {
+                addRow(ifsc, data);
+            } else {
+                addInvalidRow(ifsc);
+            }
+        })
+        .catch(() => addInvalidRow(ifsc));
+}
+
+function addRow(ifsc, d) {
+    document.querySelector("#resultTable tbody").innerHTML += `
+        <tr>
+            <td>${ifsc}</td>
+            <td>${d.BANK}</td>
+            <td>${d.BRANCH}</td>
+            <td>${d.CITY}</td>
+            <td>${d.STATE}</td>
+        </tr>`;
+}
+
+function addInvalidRow(ifsc) {
+    document.querySelector("#resultTable tbody").innerHTML += `
+        <tr class="invalid">
+            <td>${ifsc}</td>
+            <td colspan="4">Invalid IFSC</td>
+        </tr>`;
+}
+
+/* Single IFSC */
+function searchSingle() {
+    clearTable();
+    const ifsc = document.getElementById("singleIfsc").value.trim().toUpperCase();
+    if (!ifsc) {
+        alert("Enter IFSC code");
+        return;
+    }
+    fetchIFSC(ifsc);
+}
+
+/* Multiple Copy-Paste */
+function searchBulk() {
+    clearTable();
+    const text = document.getElementById("bulkIfsc").value.trim();
+    if (!text) {
+        alert("Paste IFSC codes");
+        return;
+    }
+
+    const list = text.split("\n")
+        .map(i => i.trim().toUpperCase())
+        .filter(Boolean)
+        .slice(0, 20);
+
+    list.forEach(fetchIFSC);
+}
+
+/* CSV Upload */
+function searchCSV() {
+    clearTable();
+    const file = document.getElementById("csvFile").files[0];
+    if (!file) {
+        alert("Upload CSV file");
+        return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const lines = e.target.result.split("\n");
+        lines.shift(); // header remove
+
+        lines.slice(0, 20).forEach(line => {
+            const ifsc = line.split(",")[0]?.trim().toUpperCase();
+            if (ifsc) fetchIFSC(ifsc);
+        });
+    };
+    reader.readAsText(file);
+}
+</script>
+
+</body>
+</html>
